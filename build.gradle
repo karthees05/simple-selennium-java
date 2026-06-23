@@ -1,0 +1,95 @@
+plugins {
+    id 'java'
+}
+
+group = 'com.example'
+version = '1.0-SNAPSHOT'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+dependencies {
+    testImplementation 'io.cucumber:cucumber-java:7.18.1'
+    testImplementation 'io.cucumber:cucumber-junit-platform-engine:7.18.1'
+    testImplementation 'org.seleniumhq.selenium:selenium-java:4.23.0'
+    testImplementation 'io.github.bonigarcia:webdrivermanager:5.9.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+def cucumberPluginFor = { String reportName ->
+    def htmlReport = layout.buildDirectory.file("reports/cucumber/${reportName}/index.html").get().asFile.absolutePath
+    def jsonReport = layout.buildDirectory.file("reports/cucumber/${reportName}/cucumber.json").get().asFile.absolutePath
+    return "pretty, html:${htmlReport}, json:${jsonReport}".toString()
+}
+
+test {
+    useJUnitPlatform()
+
+    systemProperty 'browser', System.getProperty('browser', 'chrome')
+    systemProperty 'headless', System.getProperty('headless', 'false')
+    systemProperty 'cucumber.plugin', cucumberPluginFor('test')
+    systemProperty 'cucumber.glue', 'com.example.steps,com.example.hooks'
+    systemProperty 'cucumber.features', 'classpath:features'
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.register('chromeTest', Test) {
+    description = 'Runs Selenium tests in Chrome.'
+    group = 'verification'
+
+    useJUnitPlatform()
+    shouldRunAfter test
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+
+    systemProperty 'browser', 'chrome'
+    systemProperty 'headless', System.getProperty('headless', 'true')
+    systemProperty 'cucumber.plugin', cucumberPluginFor('chrome')
+    systemProperty 'cucumber.glue', 'com.example.steps,com.example.hooks'
+    systemProperty 'cucumber.features', 'classpath:features'
+
+    reports {
+        html.outputLocation = layout.buildDirectory.dir('reports/tests/chrome')
+        junitXml.outputLocation = layout.buildDirectory.dir('test-results/chrome')
+    }
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.register('firefoxTest', Test) {
+    description = 'Runs Selenium tests in Firefox.'
+    group = 'verification'
+
+    useJUnitPlatform()
+    shouldRunAfter chromeTest
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+
+    systemProperty 'browser', 'firefox'
+    systemProperty 'headless', System.getProperty('headless', 'true')
+    systemProperty 'cucumber.plugin', cucumberPluginFor('firefox')
+    systemProperty 'cucumber.glue', 'com.example.steps,com.example.hooks'
+    systemProperty 'cucumber.features', 'classpath:features'
+
+    reports {
+        html.outputLocation = layout.buildDirectory.dir('reports/tests/firefox')
+        junitXml.outputLocation = layout.buildDirectory.dir('test-results/firefox')
+    }
+
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+    }
+}
+
+tasks.register('browserTest') {
+    description = 'Runs Selenium tests in Chrome and Firefox.'
+    group = 'verification'
+    dependsOn chromeTest, firefoxTest
+}
